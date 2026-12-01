@@ -9,10 +9,8 @@ import (
 )
 
 func TestVerifyToken(t *testing.T) {
-	app := &hmacsig.Signer{
-		Secret: []byte("test-secret-key"),
-	}
-	validityWindow := 5 * time.Minute
+	signer := hmacsig.NewSigner("test-secret-key")
+	validityWindow := hmacsig.ValidityWindow
 	baseTime := time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)
 	type testcase struct {
 		sinceSigning time.Duration
@@ -29,7 +27,7 @@ func TestVerifyToken(t *testing.T) {
 			error:        hmacsig.ErrExpired,
 		},
 		"future token beyond window": {
-			sinceSigning: -1 * time.Minute,
+			sinceSigning: -hmacsig.MaxClockSkew,
 			error:        hmacsig.ErrExpired,
 		},
 		"malformed token - no separator": {
@@ -47,7 +45,7 @@ func TestVerifyToken(t *testing.T) {
 			error:        hmacsig.ErrBadSignature,
 			setupFunc: func(msg hmacsig.Message) string {
 				// Create token with different secret
-				wrong := hmacsig.Signer{Secret: []byte("wrong-secret")}
+				wrong := hmacsig.NewSigner("wrong-secret")
 				return wrong.Sign(msg)
 			},
 		},
@@ -73,15 +71,14 @@ func TestVerifyToken(t *testing.T) {
 			error:        hmacsig.ErrExpired,
 		},
 	}, func(be assert.TB, tt testcase) {
-		var msg hmacsig.Message
-		msg.SetLifetime(baseTime, validityWindow)
+		msg := hmacsig.NewMessage(baseTime)
 		token := tt.token
 		if tt.setupFunc != nil {
 			token = tt.setupFunc(msg)
 		} else if token == "" {
-			token = app.Sign(msg)
+			token = signer.Sign(msg)
 		}
-		unsigned, err := app.Verify(baseTime.Add(tt.sinceSigning), token)
+		unsigned, err := signer.Verify(baseTime.Add(tt.sinceSigning), token)
 		if tt.error != nil {
 			be.ErrorIs(err, tt.error)
 		} else {

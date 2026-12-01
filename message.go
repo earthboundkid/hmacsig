@@ -13,20 +13,19 @@ type Message struct {
 	ExpiresAt time.Time
 }
 
-var ValidityWindow = 15 * time.Minute
+var (
+	// ValidityWindow is the default period of validity for NewMessage.
+	ValidityWindow = 5 * time.Minute
+	// MaxClockSkew is the default period of subtracted from NewMessage's CreatedAt field to allow for clock skew.
+	MaxClockSkew = 5 * time.Second
+)
 
-// NewMessage returns a message with CreatedAt now-ish and ExpiresAt after [ValidityWindow].
-func NewMessage() Message {
-	var msg Message
-	msg.SetLifetime(time.Now(), ValidityWindow)
-	return msg
-}
-
-// SetLifetime sets CreatedAt to now - 5s (to allow for minor clock skew)
-// and ExpiresAt to now + window.
-func (msg *Message) SetLifetime(now time.Time, window time.Duration) {
-	msg.CreatedAt = now.Add(-5 * time.Second) // Allow for minor clock skew
-	msg.ExpiresAt = now.Add(window)
+// NewMessage returns a message with CreatedAt now - [MaxClockSkew] and ExpiresAt after [ValidityWindow].
+func NewMessage(now time.Time) Message {
+	return Message{
+		CreatedAt: now.Add(-MaxClockSkew),
+		ExpiresAt: now.Add(ValidityWindow),
+	}
 }
 
 // ValidAt ensures t is after msg.CreatedAt and before msg.ExpiresAt.

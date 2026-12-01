@@ -14,19 +14,24 @@ import (
 
 // Signer signs and verifies messages with the secret.
 type Signer struct {
-	Secret []byte
+	secret []byte
+}
+
+// NewSigner sets the secret for use by the Signer.
+func NewSigner(secret string) Signer {
+	return Signer{[]byte(secret)}
 }
 
 // Sign signs the message with the secret.
 // Note: Messages are decipherable to end users!
-func (signer *Signer) Sign(msg Message) string {
+func (signer Signer) Sign(msg Message) string {
 	var buf bytes.Buffer
 	enc := gob.NewEncoder(&buf)
 	if err := enc.Encode(msg); err != nil {
 		panic("unreachable: " + err.Error())
 	}
 	msgGob := buf.Bytes()
-	mac := hmac.New(sha256.New, signer.Secret)
+	mac := hmac.New(sha256.New, signer.secret)
 	mac.Write(msgGob)
 	rawSig := mac.Sum(nil)
 	b := make([]byte, 0, base64.URLEncoding.EncodedLen(len(rawSig))+
@@ -39,7 +44,7 @@ func (signer *Signer) Sign(msg Message) string {
 }
 
 // Verify verifies that the message was signed by the secret and now is within the validation period.
-func (signer *Signer) Verify(now time.Time, signedMsg string) (*Message, error) {
+func (signer Signer) Verify(now time.Time, signedMsg string) (*Message, error) {
 	// Split on the dot
 	b64Sig, b64Obj, ok := strings.Cut(signedMsg, ".")
 	if !ok {
@@ -55,7 +60,7 @@ func (signer *Signer) Verify(now time.Time, signedMsg string) (*Message, error) 
 		return nil, fmt.Errorf("%w: bad suffix: %w", ErrBadMessage, err)
 	}
 	// Check that the signature matches the encoded gob
-	mac := hmac.New(sha256.New, []byte(signer.Secret))
+	mac := hmac.New(sha256.New, []byte(signer.secret))
 	if _, err := mac.Write(gobObj); err != nil {
 		panic("unreachable: " + err.Error())
 	}
